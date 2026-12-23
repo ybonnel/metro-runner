@@ -4,6 +4,8 @@ Un jeu de course 3D sans fin, dans l’esprit de Subway Surfers, avec un décor 
 
 Le parcours traverse quatre décors, avec un changement tous les 392 mètres : Triage Est au coucher du soleil, le Tunnel Central, le Viaduc du Fleuve à l’heure bleue et la Gare Nocturne sous la pluie. L’indicateur de ligne affiche votre zone actuelle.
 
+Choisissez **Classique** pour battre votre meilleur score, ou **No Coin** pour tenir le plus longtemps possible sans toucher une pièce. En No Coin, la première pièce met fin à la course, même avec un bouclier. Le chronomètre s’arrête en pause et votre meilleur temps est enregistré séparément.
+
 ## Commandes
 
 | Action | Clavier | Écran tactile |

@@ -116,3 +116,59 @@ test('magnet pulls a coin from another lane and shield consumes a single collisi
   assert.equal(run.shield, 0);
   assert.deepEqual(tick(run, 1.2), ['crash']);
 });
+
+test('No Coin ends on the first coin even with a shield, without awarding points', () => {
+  const run = createRun(() => .4, 'nocoin');
+  run.phase = 'playing';
+  run.shield = 12;
+  assert.deepEqual(tick(run, 1), ['coin-hit']);
+  assert.equal(run.phase, 'over');
+  assert.equal(run.coins, 0);
+  assert.equal(run.points, 0);
+  assert.ok(run.shield > 0);
+  const finishTime = run.elapsed;
+  assert.ok(finishTime > 0 && finishTime < 1);
+  assert.deepEqual(tick(run, 1), []);
+  assert.equal(run.elapsed, finishTime);
+});
+
+test('the No Coin clock only counts valid playing steps and is reset for a new run', () => {
+  const run = createRun(() => .4, 'nocoin');
+  assert.deepEqual(advance(run, .25), []);
+  assert.equal(run.elapsed, 0);
+  run.entities = [];
+  run.spawnAt = Infinity;
+  run.phase = 'playing';
+  for (const dt of [0, -1, NaN, Infinity, .5]) assert.deepEqual(advance(run, dt), []);
+  assert.equal(run.elapsed, .5);
+  run.phase = 'paused';
+  assert.deepEqual(advance(run, .75), []);
+  assert.equal(run.elapsed, .5);
+  run.phase = 'playing';
+  assert.deepEqual(advance(run, .25), []);
+  assert.equal(run.elapsed, .75);
+  assert.equal(createRun(() => .4, 'nocoin').elapsed, 0);
+});
+
+test('No Coin patterns spawn no magnets and never place coins in every lane at once', () => {
+  for (const lane of [.1, .4, .8]) {
+    for (const other of [.2, .8]) {
+      let calls = 0;
+      const random = () => calls++ % 2 === 0 ? lane : other;
+      const run = createRun(random, 'nocoin');
+      const opening = [...run.entities];
+      Object.assign(run, { phase: 'playing', distance: 2100 });
+      advance(run, 1 / 120);
+      const entities = [...opening, ...run.entities];
+      assert.ok(entities.some(entity => entity.kind === 'shield'));
+      assert.ok(!entities.some(entity => entity.kind === 'magnet'));
+      const coins = entities.filter(entity => entity.kind === 'coin');
+      assert.ok(coins.some(coin => coin.at > 2100));
+      for (const coin of coins) {
+        const lanes = new Set(coins.filter(other => other.at >= coin.at && other.at < coin.at + 1.36)
+          .map(other => other.lane));
+        assert.ok(lanes.size < 3, `all lanes have coins at ${coin.at} m`);
+      }
+    }
+  }
+});

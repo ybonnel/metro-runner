@@ -60,6 +60,11 @@ h1 { margin: 0; font-size: clamp(64px, 8vw, 124px); font-weight: 950; line-heigh
 h1 em { color: var(--amber); font-style: normal; }
 .screen:not([data-mode="ready"]) h1 { font-size: clamp(52px, 6.5vw, 94px); }
 .description { margin: 24px 0; max-width: 30ch; font-size: clamp(14px, 1.55vw, 19px); line-height: 1.55; color: #f4eadc; }
+.panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.game-mode { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: #101b23d4; }
+.game-mode button { padding: 0 10px; min-height: 40px; border: 0; border-radius: 5px; background: transparent; color: #f8f4e9; font-size: 13px; font-weight: 750; }
+.game-mode button:hover:not(:disabled) { background: #293039; }
+.game-mode button[aria-pressed="true"] { background: #ffbd6729; color: #ffcf92; }
 .primary {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 34px;
   min-width: 173px; min-height: 52px; padding: 0 18px; border: 1px solid #ffcf92; border-radius: 8px;
@@ -115,6 +120,7 @@ kbd { text-align: center; min-width: 19px; padding: 1px 3px; border: 1px solid v
   .eyebrow, .result { margin-bottom: 8px; }
   .description { margin: 11px 0; }
   .primary { min-height: 41px; }
+  .game-mode button { min-height: 33px; }
   .hint { margin-top: 7px; }
   .footer { bottom: max(6px, env(safe-area-inset-bottom)); }
 }

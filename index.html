@@ -14,7 +14,7 @@
     <header class="top">
       <div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span>DERNIER<br>MÉTRO</span></div>
       <div class="hud" aria-label="Résultats de la partie">
-        <div><small>Score</small><strong id="score">0</strong></div>
+        <div><small id="score-label">Score</small><strong id="score">0</strong></div>
         <div><small>Distance</small><strong id="distance">0 m</strong></div>
         <div><small>Pièces</small><strong class="gold" id="coins">0</strong></div>
         <div><small>Record</small><strong id="record">0</strong></div>
@@ -37,11 +37,17 @@
           <h1 id="headline">DERNIER<br><em>MÉTRO</em></h1>
           <p id="description" class="description">Évitez les trains, ramassez les pièces et tenez le plus longtemps possible.</p>
           <div id="result" class="result" hidden>
-            <div><small>Score</small><strong id="final-score">0</strong></div>
+            <div><small id="final-score-label">Score</small><strong id="final-score">0</strong></div>
             <div><small>Distance</small><strong id="final-distance">0 m</strong></div>
             <div><small>Pièces</small><strong class="gold" id="final-coins">0</strong></div>
           </div>
-          <button id="primary" class="primary" type="button">Jouer <span aria-hidden="true">→</span></button>
+          <div class="panel-actions">
+            <div id="game-mode" class="game-mode" role="group" aria-label="Mode de jeu">
+              <button type="button" data-game-mode="classic" aria-pressed="true">Classique</button>
+              <button type="button" data-game-mode="nocoin" aria-pressed="false">No Coin</button>
+            </div>
+            <button id="primary" class="primary" type="button">Jouer <span aria-hidden="true">→</span></button>
+          </div>
           <p id="hint" class="hint"><span class="desktop">ESPACE POUR JOUER</span><span class="mobile">GLISSEZ POUR VOUS DÉPLACER</span></p>
         </div>
       </section>

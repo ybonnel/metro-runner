@@ -49,7 +49,7 @@ function extend(state) {
     } else if (pattern === 2) {
       state.entities.push(obstacle('gantry', lane, at + 12), obstacle('barrier', other, at + 25));
       coins(state, lane, at + 1, 5);
-      state.entities.push(pickup('magnet', other, at + 7));
+      if (state.mode !== 'nocoin') state.entities.push(pickup('magnet', other, at + 7));
     } else if (pattern === 3) {
       state.entities.push(obstacle('moving', lane, at + 37));
       coins(state, other, at + 2, 9);
@@ -65,9 +65,9 @@ function extend(state) {
   }
 }
 
-export function createRun(random = Math.random) {
+export function createRun(random = Math.random, mode = 'classic') {
   const state = {
-    random, phase: 'ready', distance: 0, speed: RULES.initialSpeed,
+    random, mode, phase: 'ready', elapsed: 0, distance: 0, speed: RULES.initialSpeed,
     lane: 0, x: 0, y: 0, floor: 0, vy: 0, slide: 0, lean: 0,
     score: 0, coins: 0, points: 0, combo: 0, comboTime: 0,
     magnet: 0, shield: 0, invulnerable: 0, spawnAt: 111, pattern: 0, entities: [],
@@ -128,6 +128,7 @@ function reward(state, entity, event, events) {
 export function advance(state, dt) {
   const events = [];
   if (state.phase !== 'playing' || !Number.isFinite(dt) || dt <= 0) return events;
+  state.elapsed += dt;
   state.speed = Math.min(RULES.maxSpeed, RULES.initialSpeed + state.distance * .021);
   const previousDistance = state.distance;
   const previousX = state.x;
@@ -196,6 +197,12 @@ export function advance(state, dt) {
       }
       if (Math.abs(entity.at - state.distance) < .68 && Math.abs(state.x - entity.x) < .71 &&
           Math.abs(state.y + (state.slide > 0 ? .46 : .9) - entity.y) < .86) {
+        if (entity.kind === 'coin' && state.mode === 'nocoin') {
+          entity.hidden = true;
+          state.phase = 'over';
+          events.push('coin-hit');
+          break;
+        }
         reward(state, entity, entity.kind, events);
       }
     }
