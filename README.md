@@ -2,6 +2,8 @@
 
 Un jeu de course 3D sans fin, dans l’esprit de Subway Surfers, avec un décor ferroviaire original à la lumière du soir. Changez de voie, évitez les trains et ramassez les pièces. La vitesse augmente au fil de la partie.
 
+Le parcours traverse quatre décors, avec un changement tous les 392 mètres : Triage Est au coucher du soleil, le Tunnel Central, le Viaduc du Fleuve à l’heure bleue et la Gare Nocturne sous la pluie. L’indicateur de ligne affiche votre zone actuelle.
+
 ## Commandes
 
 | Action | Clavier | Écran tactile |

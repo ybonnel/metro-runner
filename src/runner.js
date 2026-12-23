@@ -1,8 +1,9 @@
 export const RULES = Object.freeze({
   laneWidth: 3.45, roof: 3, rampLength: 8, trainLength: 13.5, movingLength: 16.5,
-  barrierTop: .88, gantryBottom: 1.09, initialSpeed: 11, maxSpeed: 31,
+  barrierTop: .88, gantryBottom: 1.09, initialSpeed: 13.5, maxSpeed: 38,
 });
 
+const gravity = 30;
 const lengths = {
   train: RULES.trainLength / 2, moving: RULES.movingLength / 2, barrier: .23, gantry: .17,
 };
@@ -24,13 +25,13 @@ function roofPath(state, lane, at) {
 }
 
 function opening(state) {
-  coins(state, 0, 8, 9, 2.25);
-  state.entities.push(obstacle('train', 1, 22), obstacle('barrier', 0, 37),
-    obstacle('gantry', -1, 69), obstacle('moving', 1, 110));
-  coins(state, 0, 32, 5, 2.5, i => .91 + Math.sin(i * Math.PI / 4) * 1.28);
-  coins(state, -1, 61, 5);
-  roofPath(state, 1, 48);
-  state.entities.push(pickup('shield', 0, 75));
+  coins(state, 0, 9, 9, 2.7);
+  state.entities.push(obstacle('train', 1, 25), obstacle('barrier', 0, 45),
+    obstacle('gantry', -1, 84), obstacle('moving', 1, 137));
+  coins(state, 0, 40, 5, 2.5, i => .91 + Math.sin(i * Math.PI / 4) * 1.28);
+  coins(state, -1, 74, 5, 2.4);
+  roofPath(state, 1, 58);
+  state.entities.push(pickup('shield', 0, 94));
 }
 
 function extend(state) {
@@ -40,27 +41,27 @@ function extend(state) {
     const other = (lane + (state.random() < .5 ? 1 : 2) + 1) % 3 - 1;
     const pattern = state.pattern++ % 6;
     if (pattern === 0) {
-      state.entities.push(obstacle('barrier', lane, at + 7), obstacle('train', other, at + 12));
-      coins(state, lane, at + 2, 6, 2, i => .9 + Math.sin(i * Math.PI / 5) * 1.23);
+      state.entities.push(obstacle('barrier', lane, at + 9), obstacle('train', other, at + 17));
+      coins(state, lane, at + 2, 6, 2.8, i => .9 + Math.sin(i * Math.PI / 5) * 1.23);
     } else if (pattern === 1) {
       roofPath(state, lane, at);
       coins(state, other, at + 5, 6);
     } else if (pattern === 2) {
-      state.entities.push(obstacle('gantry', lane, at + 11), obstacle('barrier', other, at + 21));
+      state.entities.push(obstacle('gantry', lane, at + 12), obstacle('barrier', other, at + 25));
       coins(state, lane, at + 1, 5);
       state.entities.push(pickup('magnet', other, at + 7));
     } else if (pattern === 3) {
-      state.entities.push(obstacle('moving', lane, at + 31));
+      state.entities.push(obstacle('moving', lane, at + 37));
       coins(state, other, at + 2, 9);
     } else if (pattern === 4) {
-      state.entities.push(obstacle('train', lane, at + 9), obstacle('gantry', other, at + 19));
+      state.entities.push(obstacle('train', lane, at + 10), obstacle('gantry', other, at + 24));
       coins(state, 0, at + 23, 4);
     } else {
-      state.entities.push(obstacle('barrier', lane, at + 9), obstacle('barrier', other, at + 21));
+      state.entities.push(obstacle('barrier', lane, at + 9), obstacle('barrier', other, at + 24));
       coins(state, lane, at + 4, 6, 2, i => .9 + Math.sin(i * Math.PI / 5) * 1.23);
-      state.entities.push(pickup('shield', 0, at + 27));
+      state.entities.push(pickup('shield', 0, at + 31));
     }
-    state.spawnAt += pattern === 1 ? 42 : 36;
+    state.spawnAt += pattern === 1 ? 51 : 45;
   }
 }
 
@@ -69,7 +70,7 @@ export function createRun(random = Math.random) {
     random, phase: 'ready', distance: 0, speed: RULES.initialSpeed,
     lane: 0, x: 0, y: 0, floor: 0, vy: 0, slide: 0, lean: 0,
     score: 0, coins: 0, points: 0, combo: 0, comboTime: 0,
-    magnet: 0, shield: 0, invulnerable: 0, spawnAt: 89, pattern: 0, entities: [],
+    magnet: 0, shield: 0, invulnerable: 0, spawnAt: 111, pattern: 0, entities: [],
   };
   opening(state);
   extend(state);
@@ -86,11 +87,11 @@ export function command(state, action) {
   }
   if (action === 'jump' && state.y <= state.floor + .045 && state.vy <= 0) {
     state.slide = 0;
-    state.vy = 8.6;
+    state.vy = 9.65;
     return true;
   }
   if (action === 'down') {
-    if (state.y > state.floor + .045 || state.vy > 0) state.vy = -15;
+    if (state.y > state.floor + .045 || state.vy > 0) state.vy = -19;
     else state.slide = .83;
     return true;
   }
@@ -127,11 +128,11 @@ function reward(state, entity, event, events) {
 export function advance(state, dt) {
   const events = [];
   if (state.phase !== 'playing' || !Number.isFinite(dt) || dt <= 0) return events;
-  state.speed = Math.min(RULES.maxSpeed, RULES.initialSpeed + state.distance * .017);
+  state.speed = Math.min(RULES.maxSpeed, RULES.initialSpeed + state.distance * .021);
   const previousDistance = state.distance;
   const previousX = state.x;
   state.distance += state.speed * dt;
-  state.x += (trackX(state.lane) - state.x) * (1 - Math.exp(-13 * dt));
+  state.x += (trackX(state.lane) - state.x) * (1 - Math.exp(-16 * dt));
   state.lean += (clamp((state.x - previousX) / dt / 17, -1, 1) - state.lean) * (1 - Math.exp(-11 * dt));
   for (const timer of ['slide', 'shield', 'magnet', 'comboTime', 'invulnerable']) {
     state[timer] = Math.max(0, state[timer] - dt);
@@ -144,8 +145,8 @@ export function advance(state, dt) {
     state.y = state.floor;
     state.vy = 0;
   } else if (state.vy !== 0 || state.y > state.floor + .002 || previousFloor > state.floor) {
-    state.y += state.vy * dt - 11.5 * dt * dt;
-    state.vy -= 23 * dt;
+    state.y += state.vy * dt - gravity * dt * dt / 2;
+    state.vy -= gravity * dt;
     if (state.y <= state.floor) {
       state.y = state.floor;
       state.vy = 0;

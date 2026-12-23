@@ -106,8 +106,7 @@ kbd { text-align: center; min-width: 19px; padding: 1px 3px; border: 1px solid v
   h1 { font-size: clamp(47px, 15vw, 90px); }
   .eyebrow { margin-bottom: 14px; }
   .description { margin: 16px 0 18px; }
-  .route { display: none; }
-  .footer { justify-content: center; }
+  .footer { flex-wrap: wrap; justify-content: space-between; }
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .screen { padding-top: 96px; padding-bottom: 32px; }

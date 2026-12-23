@@ -32,7 +32,7 @@ test('empty track increases distance, score and speed; invalid inputs do not cha
   assert.equal(command(run, 'unknown'), false);
   assert.equal(run.distance, 0);
   assert.deepEqual(tick(run, 1), []);
-  assert.ok(run.distance > 11);
+  assert.ok(run.distance > RULES.initialSpeed);
   assert.ok(run.speed > RULES.initialSpeed);
   assert.equal(run.score, Math.floor(run.distance * 2.4));
 });
@@ -54,9 +54,24 @@ test('jump clears a low barrier and a down command accelerates landing', () => {
   assert.ok(run.y > RULES.barrierTop);
   assert.equal(command(run, 'jump'), false);
   assert.ok(command(run, 'down'));
-  assert.ok(run.vy < -10);
+  assert.ok(run.vy < -15);
   tick(run, .2);
   assert.equal(run.y, 0);
+});
+
+test('at the higher top speed a timed jump still clears a barrier and lane changes clear trains', () => {
+  const at = 1600;
+  const jump = course({ kind: 'barrier', lane: 0, at });
+  jump.distance = at - 12;
+  assert.ok(command(jump, 'jump'));
+  assert.deepEqual(tick(jump, .48), []);
+  assert.equal(jump.speed, RULES.maxSpeed);
+
+  const dodge = course({ kind: 'train', lane: 0, at });
+  dodge.distance = at - 15;
+  assert.ok(command(dodge, 'right'));
+  assert.deepEqual(tick(dodge, .65), ['near']);
+  assert.equal(dodge.phase, 'playing');
 });
 
 test('a high hazard requires a slide and a crash stops the run', () => {

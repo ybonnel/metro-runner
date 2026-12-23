@@ -6,12 +6,19 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { materials, rng, texture } from './surfaces.js';
 import { box, buildModels, buildRunner, sign } from './models.js';
+import { rain, trackside } from './landscapes.js';
 import { RULES } from './runner.js';
+import { segmentLength, zoneBlend, zoneIndex, zoneLength, zones } from './zones.js';
 
-const segmentLength = 28;
 const segmentCount = 12;
-const sunPosition = new T.Vector3(-.203, .157, -.97).normalize();
 const matrix = new T.Matrix4();
+const daylight = zones[0];
+const blend = T.MathUtils.lerp;
+const colors = zones.map(zone => ({
+  fog: new T.Color(zone.fog), skyTint: new T.Color(zone.skyTint), sunlight: new T.Color(zone.sunlight),
+  skyLight: new T.Color(zone.skyLight), groundLight: new T.Color(zone.groundLight), lamp: new T.Color(zone.lamp),
+  sun: new T.Vector3(...zone.sun).normalize(),
+}));
 
 function instances(group, material, transforms, shadow = false) {
   const mesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), material, transforms.length);
@@ -33,8 +40,11 @@ function atmosphere(renderer, scene) {
   const settings = { turbidity: 2.7, rayleigh: 1.62, mieCoefficient: .0032, mieDirectionalG: .79,
     cloudScale: .00036, cloudCoverage: .68, cloudDensity: 1, cloudElevation: .57, time: 47 };
   for (const [name, value] of Object.entries(settings)) uniforms[name].value = value;
-  uniforms.sunPosition.value.copy(sunPosition);
+  uniforms.sunPosition.value.copy(colors[0].sun);
+  uniforms.routeSkyTint = { value: new T.Color(0xffffff) };
+  uniforms.routeNight = { value: 0 };
   dome.material.fragmentShader = dome.material.fragmentShader
+    .replace('varying vec3 vSunDirection;', 'varying vec3 vSunDirection; uniform vec3 routeSkyTint; uniform float routeNight;')
     .replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', 'L0 += vec3(87.0, 43.0, 16.0) * sundisk;')
     .replace('smoothstep( 0.0, 0.1 + 0.2 * cloudElevation, direction.y )', 'smoothstep( .004, .10, direction.y )')
     .replace('texColor = mix( texColor, cloudColor, cloudMask * cloudDensity );',
@@ -46,8 +56,12 @@ function atmosphere(renderer, scene) {
       texColor = mix(texColor, cloudColor, clamp(cloudMask * cloudDensity, 0.0, .97));
     `,
     )
-    .replace('gl_FragColor = vec4( texColor, 1.0 );',
-      'gl_FragColor = vec4( texColor / (1.0 + .34 * max(max(texColor.r, texColor.g), texColor.b)), 1.0 );');
+    .replace('gl_FragColor = vec4( texColor, 1.0 );', `
+      vec3 day = texColor / (1.0 + .34 * max(max(texColor.r, texColor.g), texColor.b));
+      vec3 night = mix(vec3(.079, .083, .134), vec3(.009, .018, .047), smoothstep(.015, .69, direction.y));
+      night += vec3(.035,.049,.093) * pow(max(dot(direction, vSunDirection), 0.0), 9.0);
+      gl_FragColor = vec4(mix(day * routeSkyTint, night, routeNight), 1.0);
+    `);
 
   const probe = new T.Scene();
   probe.add(dome);
@@ -73,6 +87,7 @@ function atmosphere(renderer, scene) {
   pmrem.dispose();
   for (const resource of [groundGeometry, groundMaterial, emitterGeometry, emitterMaterial]) resource.dispose();
   scene.add(dome);
+  return uniforms;
 }
 
 function buildInfrastructure(scene, m, glow, beam) {
@@ -99,10 +114,12 @@ function buildInfrastructure(scene, m, glow, beam) {
   }
   for (let i = 0; i < segmentCount; i++) {
     const g = new T.Group();
+    const yard = new T.Group();
+    g.add(yard);
     const c = segmentLength;
     const random = rng(456 + i * 53);
     box(g, m.gravel, 0, -.285, 0, 18.5, .23, c);
-    const rail = [], railSides = [], sleepers = [], hardware = [], structure = [], covers = [], rust = [], bolts = [];
+    const rail = [], railSides = [], sleepers = [], hardware = [], structure = [], covers = [], rust = [], bolts = [], insulators = [];
     for (const x of [-6.35, -5.18, -1.73, 1.73, 5.18, 6.26]) {
       const puddle = new T.Mesh(puddleGeometry[Math.floor(random() * 5)], wet);
       puddle.position.set(x + (random() - .5) * .54, -.165, (random() - .5) * 24);
@@ -133,7 +150,7 @@ function buildInfrastructure(scene, m, glow, beam) {
     }
     for (const side of [-1, 1]) {
       const x = side * 8.75;
-      box(g, m.wall, x, 1.55, 0, .54, 3.45, c, true);
+      box(yard, m.wall, x, 1.55, 0, .54, 3.45, c, true);
       covers.push([x, 3.35, 0, .77, .17, c]);
       covers.push([x - side * .88, -.063, 0, 1.1, .22, c]);
       structure.push([x - side * .39, 2.71, 0, .073, .087, c]);
@@ -142,43 +159,44 @@ function buildInfrastructure(scene, m, glow, beam) {
         covers.push([x - side * .21, 1.6, z, .29, 3.45, .45]);
       }
       if (i % 3 !== 2) {
-        box(g, m.navy, side * 8.2, .46, 8.8, .61, 1.03, .76, true);
-        box(g, m.rust, side * 7.88, .48, 8.8, .044, .88, .59);
-        box(g, m.silver, side * 7.85, .54, 8.64, .023, .055, .12);
-        box(g, m.yellow, side * 7.85, .705, 8.82, .021, .115, .15);
+        box(yard, m.navy, side * 8.2, .46, 8.8, .61, 1.03, .76, true);
+        box(yard, m.rust, side * 7.88, .48, 8.8, .044, .88, .59);
+        box(yard, m.silver, side * 7.85, .54, 8.64, .023, .055, .12);
+        box(yard, m.yellow, side * 7.85, .705, 8.82, .021, .115, .15);
       }
       structure.push([side * 7.6, 3.33, 4.2, .22, 6.91, .23]);
       covers.push([side * 7.6, .06, 4.2, .72, .36, .72]);
-      rust.push([side * 7.6, 6.74, 4.2, .38, .3, .38]);
+      insulators.push([side * 7.6, 6.74, 4.2, .38, .3, .38]);
       structure.push([side * 7.85, 2.18, -8.9, .085, 4.47, .085]);
       structure.push([side * 7.51, 4.44, -8.9, .77, .092, .09]);
-      box(g, m.black, side * 7.17, 4.41, -8.9, .39, .145, .264);
-      box(g, m.amber, side * 7.18, 4.33, -8.9, .32, .065, .21);
-      glow(g, side * 7.18, 4.31, -8.84, 1.45);
-      beam(g, side * 7.18, 4.29, -8.9, 4.3, 2.86, true);
+      box(yard, m.black, side * 7.17, 4.41, -8.9, .39, .145, .264);
+      box(yard, m.amber, side * 7.18, 4.33, -8.9, .32, .065, .21);
+      glow(yard, side * 7.18, 4.31, -8.84, 1.45);
+      beam(yard, side * 7.18, 4.29, -8.9, 4.3, 2.86, true);
       const board = new T.Mesh(new T.PlaneGeometry(i % 2 ? 2.5 : 2.9, .65), i % 2 ? caution : mark);
       board.position.set(x - side * .29, 2.08, 2.1);
       board.rotation.y = -side * Math.PI / 2;
-      g.add(board);
+      yard.add(board);
     }
     structure.push([0, 6.93, 4.2, 15.38, .18, .2], [0, 7.46, 4.2, 15.38, .12, .16]);
     for (let j = -7; j <= 7; j++) {
       structure.push([j, 7.17, 4.2, .081, .51, .11]);
-      box(g, m.cable, j, 7.19, 4.19, .064, .72, .069, true).rotation.z = (j % 2 ? 1 : -1) * .78;
+      box(yard, m.cable, j, 7.19, 4.19, .064, .72, .069, true).rotation.z = (j % 2 ? 1 : -1) * .78;
     }
     for (const x of [-5, -2.5, 0, 2.5, 5]) {
-      rust.push([x, 6.79, 4.2, .16, .26, .22]);
-      for (let j = 0; j < 3; j++) hardware.push([x, 6.72 + j * .067, 4.2, .27, .032, .27]);
+      insulators.push([x, 6.79, 4.2, .16, .26, .22]);
+      for (let j = 0; j < 3; j++) insulators.push([x, 6.72 + j * .067, 4.2, .27, .032, .27]);
     }
     instances(g, m.steel, rail);
     instances(g, m.rust, railSides);
     instances(g, m.sleeper, sleepers);
     instances(g, m.black, hardware);
-    instances(g, m.cable, structure, true);
-    instances(g, m.wall, covers);
+    instances(yard, m.cable, structure, true);
+    instances(yard, m.wall, covers);
+    instances(yard, m.rust, insulators);
     instances(g, m.rust, rust);
     instances(g, m.silver, bolts);
-    sections.push(g);
+    sections.push({ g, yard, decorations: new Map(), active: yard });
     scene.add(g);
   }
   return sections;
@@ -235,7 +253,7 @@ function skyline(scene, m) {
     const w = 3.8 + random() * 9;
     const d = 4 + random() * 7;
     const building = new T.Group();
-    buildings.push({ building, z });
+    buildings.push({ building, x, z });
     const facade = windows[i % windows.length];
     const angle = (random() - .5) * .31;
     const mass = new T.Group();
@@ -269,14 +287,13 @@ export function createScene(canvas) {
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene();
-  scene.fog = new T.FogExp2(0x918281, .0086);
+  scene.fog = new T.FogExp2(daylight.fog, daylight.density);
   const camera = new T.PerspectiveCamera(52, 1, .1, 300);
-  atmosphere(renderer, scene);
-  scene.environmentIntensity = .77;
-  scene.add(new T.HemisphereLight(0xc0d4f4, 0x766553, 1.25));
-  const sun = new T.DirectionalLight(0xffc28d, 2.68);
+  const sky = atmosphere(renderer, scene);
+  const ambient = new T.HemisphereLight();
+  scene.add(ambient);
+  const sun = new T.DirectionalLight();
   sun.target.position.set(0, 0, -11);
-  sun.position.copy(sun.target.position).addScaledVector(sunPosition, 51);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -11, near: 6, far: 84 });
@@ -287,6 +304,8 @@ export function createScene(canvas) {
   const m = materials();
   const { prototypes, glow, beam } = buildModels(m, RULES);
   const sections = buildInfrastructure(scene, m, glow, beam);
+  const decorate = trackside(m, glow);
+  const updateRain = rain(scene);
   const city = skyline(scene, m);
   const runner = buildRunner(m);
   scene.add(runner.root);
@@ -299,7 +318,45 @@ export function createScene(canvas) {
     scene.add(light, light.target);
     return { side, light };
   });
-  let high, composer, cameraX = 0, cameraY = 0, gait = 0;
+  const lampX = [7.18, 4.15, 8.5, 5.35], lampY = [4.31, 6.57, 4.5, 4.48];
+  const chunksPerZone = zoneLength / segmentLength;
+  let high, composer, cameraX = 0, cameraY = 0, gait = 0, previousLight = {};
+
+  function lightRoute(distance, time) {
+    const { from, to, mix } = zoneBlend(distance);
+    const a = zones[from], b = zones[to], c = colors[from], d = colors[to];
+    if (from !== previousLight.from || to !== previousLight.to || mix !== previousLight.mix) {
+      previousLight = { from, to, mix };
+      scene.fog.color.copy(c.fog).lerp(d.fog, mix);
+      scene.fog.density = blend(a.density, b.density, mix);
+      scene.environmentIntensity = blend(a.reflections, b.reflections, mix);
+      sky.routeSkyTint.value.copy(c.skyTint).lerp(d.skyTint, mix);
+      sky.routeNight.value = blend(a.night, b.night, mix);
+      sky.cloudCoverage.value = blend(a.clouds, b.clouds, mix);
+      sky.sunPosition.value.copy(c.sun).lerp(d.sun, mix).normalize();
+      ambient.color.copy(c.skyLight).lerp(d.skyLight, mix);
+      ambient.groundColor.copy(c.groundLight).lerp(d.groundLight, mix);
+      ambient.intensity = blend(a.ambient, b.ambient, mix);
+      sun.color.copy(c.sunlight).lerp(d.sunlight, mix);
+      sun.intensity = blend(a.sunlightPower, b.sunlightPower, mix);
+      sun.position.copy(sun.target.position).addScaledVector(sky.sunPosition.value, 51);
+      for (const { light } of lamps) {
+        light.color.copy(c.lamp).lerp(d.lamp, mix);
+        light.intensity = blend(a.lampPower, b.lampPower, mix);
+      }
+    }
+    const lampZ = (distance + 21.1) % segmentLength - 16;
+    for (const { side, light } of lamps) {
+      const x = blend(lampX[from], lampX[to], mix);
+      light.position.set(side * x, blend(lampY[from], lampY[to], mix), lampZ);
+      light.target.position.set(side * (x - 2.1), -.1, lampZ - 1.6);
+    }
+    for (const { building, x, z } of city) {
+      building.position.x = x * (blend(a.panorama, b.panorama, mix) - 1);
+      building.position.z = (z + 228 + distance * .57) % 246 - 228;
+    }
+    updateRain(time, distance, blend(Number(from === 3), Number(to === 3), mix));
+  }
 
   function resize() {
     const { clientWidth, clientHeight } = canvas;
@@ -329,16 +386,29 @@ export function createScene(canvas) {
   }
 
   function render(state, time, dt, menu) {
+    const start = Math.floor((state.distance - 24) / segmentLength);
     for (let i = 0; i < sections.length; i++) {
-      const phase = (state.distance + segmentLength / 2 + segmentLength * i) % (sections.length * segmentLength);
-      sections[i].position.z = phase - (sections.length - 1) * segmentLength;
+      const chunk = start + i;
+      const section = sections[(chunk % sections.length + sections.length) % sections.length];
+      const center = (chunk + .5) * segmentLength;
+      const zone = zoneIndex(center);
+      const within = chunk % chunksPerZone;
+      const variant = zone === 1 && (within === 0 || within === chunksPerZone - 1) ? within : -1;
+      const key = `${zone}:${variant}`;
+      let decoration = zone === 0 ? section.yard : section.decorations.get(key);
+      if (!decoration) {
+        decoration = decorate(zone, within);
+        section.decorations.set(key, decoration);
+        section.g.add(decoration);
+      }
+      if (section.active !== decoration) {
+        section.active.visible = false;
+        section.active = decoration;
+        decoration.visible = true;
+      }
+      section.g.position.z = state.distance - center;
     }
-    const lampZ = (state.distance + 21.1) % segmentLength - 16;
-    for (const { side, light } of lamps) {
-      light.position.set(side * 7.18, 4.31, lampZ);
-      light.target.position.set(side * 5.05, -.1, lampZ - 1.6);
-    }
-    for (const { building, z } of city) building.position.z = (z + 228 + state.distance * .57) % 246 - 228;
+    lightRoute(state.distance, time);
     runner.pose({
       ...state, airborne: state.y > state.floor + .08, playing: state.phase === 'playing',
       sliding: state.slide > 0, shield: state.shield > 0,

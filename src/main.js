@@ -1,5 +1,6 @@
 import './style.css';
 import { createRun, command, advance } from './runner.js';
+import { zoneIndex, zones } from './zones.js';
 import { createScene } from './scene.js';
 import { createAudio } from './audio.js';
 
@@ -35,6 +36,7 @@ function chip(id, label, visible) {
 }
 
 function hud() {
+  setText('zone', zones[zoneIndex(state.distance)].name);
   setText('score', format.format(state.score));
   setText('coins', format.format(state.coins));
   setText('distance', `${format.format(Math.floor(state.distance))} m`);
