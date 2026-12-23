@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { advance, command, createRun, RULES } from '../src/runner.js';
+
+function course(...entities) {
+  const run = createRun(() => .4);
+  Object.assign(run, { phase: 'playing', entities, spawnAt: Infinity });
+  return run;
+}
+
+function tick(run, seconds) {
+  const events = [];
+  for (let i = 0; i < seconds * 120; i++) events.push(...advance(run, 1 / 120));
+  return events;
+}
+
+test('a fresh run has three lanes, coins and an opening route; a paused run never advances', () => {
+  const run = createRun(() => .4);
+  assert.equal(run.phase, 'ready');
+  assert.ok(run.entities.some(entity => entity.kind === 'coin'));
+  assert.ok(run.entities.every(entity => [-1, 0, 1].includes(entity.lane)));
+  assert.equal(command(run, 'right'), false);
+  run.phase = 'paused';
+  assert.deepEqual(tick(run, .25), []);
+  assert.equal(run.distance, 0);
+});
+
+test('empty track increases distance, score and speed; invalid inputs do not change it', () => {
+  const run = course();
+  assert.deepEqual(advance(run, 0), []);
+  assert.deepEqual(advance(run, NaN), []);
+  assert.equal(command(run, 'unknown'), false);
+  assert.equal(run.distance, 0);
+  assert.deepEqual(tick(run, 1), []);
+  assert.ok(run.distance > 11);
+  assert.ok(run.speed > RULES.initialSpeed);
+  assert.equal(run.score, Math.floor(run.distance * 2.4));
+});
+
+test('lane movement is smooth, clamped, and rewards a close pass', () => {
+  const run = course({ kind: 'barrier', lane: 0, at: 5 });
+  assert.ok(command(run, 'left'));
+  assert.equal(command(run, 'left'), false);
+  tick(run, .1);
+  assert.ok(run.x < 0 && run.x > -RULES.laneWidth);
+  assert.deepEqual(tick(run, .5), ['near']);
+  assert.equal(run.combo, 1);
+});
+
+test('jump clears a low barrier and a down command accelerates landing', () => {
+  const run = course({ kind: 'barrier', lane: 0, at: 4 });
+  assert.ok(command(run, 'jump'));
+  assert.deepEqual(tick(run, .43), []);
+  assert.ok(run.y > RULES.barrierTop);
+  assert.equal(command(run, 'jump'), false);
+  assert.ok(command(run, 'down'));
+  assert.ok(run.vy < -10);
+  tick(run, .2);
+  assert.equal(run.y, 0);
+});
+
+test('a high hazard requires a slide and a crash stops the run', () => {
+  const crash = course({ kind: 'gantry', lane: 0, at: 4 });
+  assert.deepEqual(tick(crash, .6), ['crash']);
+  assert.equal(crash.phase, 'over');
+  const slide = course({ kind: 'gantry', lane: 0, at: 4 });
+  assert.ok(command(slide, 'down'));
+  assert.deepEqual(tick(slide, .6), []);
+  assert.equal(slide.phase, 'playing');
+});
+
+test('a ramp leads onto the train roof and the runner falls back to the track afterward', () => {
+  const run = course(
+    { kind: 'ramp', lane: 0, at: 6 },
+    { kind: 'train', lane: 0, at: 10 + RULES.trainLength / 2, roofAccess: true },
+  );
+  assert.deepEqual(tick(run, 1.4), []);
+  assert.equal(run.y, RULES.roof);
+  assert.deepEqual(tick(run, 2), []);
+  assert.equal(run.y, 0);
+});
+
+test('a moving train closes distance and crashes into an unprotected runner', () => {
+  const train = { kind: 'moving', lane: 0, at: 28 };
+  const run = course(train);
+  tick(run, .4);
+  assert.ok(train.at < 28);
+  assert.deepEqual(tick(run, .8), ['crash']);
+});
+
+test('magnet pulls a coin from another lane and shield consumes a single collision', () => {
+  const run = course(
+    { kind: 'magnet', lane: 0, at: 1, x: 0, y: .9 },
+    { kind: 'coin', lane: -1, at: 5, x: -RULES.laneWidth, y: .9 },
+    { kind: 'shield', lane: 0, at: 8, x: 0, y: .9 },
+    { kind: 'barrier', lane: 0, at: 10 },
+    { kind: 'barrier', lane: 0, at: 24 },
+  );
+  assert.deepEqual(tick(run, 1.2), ['magnet', 'coin', 'shield', 'block']);
+  assert.equal(run.coins, 1);
+  assert.equal(run.shield, 0);
+  assert.deepEqual(tick(run, 1.2), ['crash']);
+});

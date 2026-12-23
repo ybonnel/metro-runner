@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#10181e">
+    <meta name="description" content="Dernier Métro, un jeu de course ferroviaire en 3D.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101b23'/%3E%3Cpath d='M7 24V8h3l6 8 6-8h3v16h-4v-9l-5 6-5-6v9z' fill='%23ffbd67'/%3E%3C/svg%3E">
+    <title>Dernier Métro — Course 3D</title>
+  </head>
+  <body>
+    <canvas id="world" aria-label="Décor ferroviaire du jeu"></canvas>
+    <div class="shade"></div>
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span>DERNIER<br>MÉTRO</span></div>
+      <div class="hud" aria-label="Résultats de la partie">
+        <div><small>Score</small><strong id="score">0</strong></div>
+        <div><small>Distance</small><strong id="distance">0 m</strong></div>
+        <div><small>Pièces</small><strong class="gold" id="coins">0</strong></div>
+        <div><small>Record</small><strong id="record">0</strong></div>
+      </div>
+      <div class="actions">
+        <button id="pause" type="button" title="Pause (P / Échap)" aria-label="Mettre en pause" disabled>Ⅱ</button>
+        <button id="sound" type="button" title="Activer ou couper le son" aria-pressed="true">Son <span>ON</span></button>
+        <button id="quality" type="button" title="Changer la qualité graphique">Qualité <span>Haute</span></button>
+      </div>
+    </header>
+    <main>
+      <div class="status">
+        <span id="combo" class="chip" hidden></span>
+        <span id="magnet" class="chip power" hidden></span>
+        <span id="shield" class="chip power" hidden></span>
+      </div>
+      <section id="screen" class="screen" data-mode="ready" aria-labelledby="headline">
+        <div class="panel">
+          <p id="eyebrow" class="eyebrow"><span>◆</span> LIGNE 08 <b></b> TRIAGE EST</p>
+          <h1 id="headline">DERNIER<br><em>MÉTRO</em></h1>
+          <p id="description" class="description">Évitez les trains, ramassez les pièces et tenez le plus longtemps possible.</p>
+          <div id="result" class="result" hidden>
+            <div><small>Score</small><strong id="final-score">0</strong></div>
+            <div><small>Distance</small><strong id="final-distance">0 m</strong></div>
+            <div><small>Pièces</small><strong class="gold" id="final-coins">0</strong></div>
+          </div>
+          <button id="primary" class="primary" type="button">Jouer <span aria-hidden="true">→</span></button>
+          <p id="hint" class="hint"><span class="desktop">ESPACE POUR JOUER</span><span class="mobile">GLISSEZ POUR VOUS DÉPLACER</span></p>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">
+      <span class="route"><i></i> <strong>08</strong> Triage Est <span>→</span> Gare Centrale</span>
+      <span class="controls desktop"><kbd>←</kbd> <kbd>→</kbd> Changer de voie <b></b> <kbd>↑</kbd> Sauter <b></b> <kbd>↓</kbd> Glisser</span>
+      <span class="controls mobile">Glisser <kbd>↔</kbd> Voie <kbd>↑</kbd> Saut <kbd>↓</kbd> Glissade</span>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
